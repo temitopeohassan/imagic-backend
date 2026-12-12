@@ -8,6 +8,7 @@ import quoteRoutes from './routes/quote.js';
 import authRoutes from './routes/auth.js';
 import clientRoutes from './routes/client.js';
 import webhookRoutes from './routes/webhooks.js';
+import adminRoutes from './routes/admin/index.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 
 export function createApp() {
@@ -37,7 +38,7 @@ export function createApp() {
   app.use('/api/quote', quoteRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/client', clientRoutes);
-  // Admin routes (/api/admin) will be added with the admin app.
+  app.use('/api/admin', adminRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

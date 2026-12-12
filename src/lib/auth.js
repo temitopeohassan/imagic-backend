@@ -20,11 +20,17 @@ export function verifyPassword(password, hash) {
 
 // ---- Session cookie (a signed JWT) ----
 
+// Which app a request is for: the admin app sends ?app=admin to /api/auth.
+export const appOf = (req) => (req.query.app === 'admin' ? 'admin' : 'client');
+const cookieName = (app) => config.cookie.names[app === 'admin' ? 'admin' : 'client'];
+export const readSessionCookie = (req, app) => req.cookies?.[cookieName(app)];
+
+// The cookie is chosen by the user's role, so it belongs to the matching app.
 export function setSessionCookie(res, user) {
   const token = jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, {
     expiresIn: `${config.sessionDays}d`,
   });
-  res.cookie(config.cookie.name, token, {
+  res.cookie(cookieName(user.role), token, {
     httpOnly: true,
     secure: config.cookie.secure,
     sameSite: config.cookie.sameSite,
@@ -34,8 +40,8 @@ export function setSessionCookie(res, user) {
   });
 }
 
-export function clearSessionCookie(res) {
-  res.clearCookie(config.cookie.name, {
+export function clearSessionCookie(res, app) {
+  res.clearCookie(cookieName(app), {
     httpOnly: true,
     secure: config.cookie.secure,
     sameSite: config.cookie.sameSite,
@@ -89,5 +95,8 @@ export async function consumeToken(db, raw, purposes) {
   return rows[0]?.user_id ?? null;
 }
 
-export const inviteLink = (raw) => `${config.clientAppUrl}/set-password?token=${raw}`;
-export const resetLink = (raw) => `${config.clientAppUrl}/reset-password?token=${raw}`;
+// Links open the app the account belongs to: the admin app for admins, the
+// client dashboard for clients.
+const appUrl = (role) => (role === 'admin' ? config.adminAppUrl : config.clientAppUrl);
+export const inviteLink = (raw, role = 'client') => `${appUrl(role)}/set-password?token=${raw}`;
+export const resetLink = (raw, role = 'client') => `${appUrl(role)}/reset-password?token=${raw}`;

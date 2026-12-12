@@ -126,3 +126,36 @@ export function paymentToStudio({ companyName, invoice, reference }) {
     html: layout(`<p><strong>${esc(companyName)}</strong> paid invoice <strong>${esc(invoice.number)}</strong>: ${esc(amount)}.</p><p>Paystack reference: ${esc(reference)}</p>`),
   };
 }
+
+// ---- Sent from the admin ----
+
+export function studioMessageToClient({ name, projectName, projectId, body }) {
+  const link = `${config.clientAppUrl}/projects/${projectId}`;
+  return {
+    subject: `New message on ${projectName}`,
+    text: `Hi ${name},\n\niMagic Studio posted a message on "${projectName}":\n\n${body}\n\nReply in your dashboard: ${link}\n\niMagic Studio`,
+    html: layout(`<p>Hi ${esc(name)},</p><p>We posted a message on <strong>${esc(projectName)}</strong>:</p><blockquote style="margin:0;padding:12px 16px;border-left:3px solid #FF00FF;background:#F2F2F3">${esc(body).replace(/\n/g, '<br>')}</blockquote>${button(link, 'Open project')}<p>iMagic Studio</p>`),
+  };
+}
+
+export function invoiceSent({ name, invoice, reminder = false }) {
+  const amount = formatMoney(invoice.total, invoice.currency);
+  const link = `${config.clientAppUrl}/invoices/${invoice.id}`;
+  const due = invoice.due_date ? ` It is due on ${invoice.due_date}.` : '';
+  const intro = reminder
+    ? `A reminder that invoice ${invoice.number} for ${amount} is still open.${due}`
+    : `Invoice ${invoice.number} for ${amount} is ready.${due}`;
+  return {
+    subject: reminder ? `Reminder: invoice ${invoice.number}` : `Invoice ${invoice.number} from iMagic Studio`,
+    text: `Hi ${name},\n\n${intro}\n\nView and pay it online: ${link}\n\niMagic Studio`,
+    html: layout(`<p>Hi ${esc(name)},</p><p>${esc(intro)}</p>${button(link, 'View and pay')}<p>iMagic Studio</p>`),
+  };
+}
+
+export function adminInvite({ name, link }) {
+  return {
+    subject: 'Set your iMagic Studio admin password',
+    text: `Hi ${name},\n\nYour iMagic Studio admin account is ready. Set your password (this link expires in 7 days):\n${link}`,
+    html: layout(`<p>Hi ${esc(name)},</p><p>Your iMagic Studio admin account is ready. This link expires in 7 days.</p>${button(link, 'Set your password')}`),
+  };
+}

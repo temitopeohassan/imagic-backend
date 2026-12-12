@@ -8,12 +8,12 @@ import { query } from '../db.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { trySendMail } from '../lib/mailer.js';
 import { initializeTransaction, verifyTransaction } from '../lib/paystack.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireSession } from '../middleware/auth.js';
 import { applyTransaction } from '../services/payments.js';
 import * as emails from '../emails/templates.js';
 
 const router = Router();
-router.use(requireAuth, requireRole('client'));
+router.use(requireSession('client'));
 
 const Uuid = z.uuid();
 const parseId = (value) => {

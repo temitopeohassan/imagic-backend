@@ -1,11 +1,15 @@
+import { HttpError } from '../lib/http.js';
+
 // Creates a project from its service's stage and task templates.
-// Used by scripts now and by the admin later. `db` is a transaction client.
+// Used by the admin and the demo-data script. `db` is a transaction client.
 export async function createProjectFromTemplate(
   db,
-  { clientId, serviceSlug, name, summary = '', status = 'planning', startDate = null, dueDate = null }
+  { clientId, serviceId: serviceIdIn, serviceSlug, name, summary = '', status = 'planning', startDate = null, dueDate = null }
 ) {
-  const svc = await db.query('SELECT id FROM services WHERE slug = $1', [serviceSlug]);
-  if (!svc.rows[0]) throw new Error(`Unknown service "${serviceSlug}"`);
+  const svc = serviceIdIn
+    ? await db.query('SELECT id FROM services WHERE id = $1', [serviceIdIn])
+    : await db.query('SELECT id FROM services WHERE slug = $1', [serviceSlug]);
+  if (!svc.rows[0]) throw new HttpError(400, `Unknown service "${serviceIdIn ?? serviceSlug}"`);
   const serviceId = svc.rows[0].id;
 
   const { rows } = await db.query(
@@ -32,4 +36,24 @@ export async function createProjectFromTemplate(
     );
   }
   return projectId;
+}
+
+// Sets a stage's status from its tasks: all done -> done, any started -> in progress.
+export async function syncStageStatus(db, stageId) {
+  await db.query(
+    `UPDATE project_stages st SET status = CASE
+       WHEN t.total > 0 AND t.done = t.total THEN 'done'
+       WHEN t.done > 0 OR t.started > 0 THEN 'in_progress'
+       ELSE 'pending' END
+     FROM (SELECT count(*) AS total,
+                  count(*) FILTER (WHERE status = 'done') AS done,
+                  count(*) FILTER (WHERE status = 'in_progress') AS started
+           FROM project_tasks WHERE stage_id = $1) t
+     WHERE st.id = $1`,
+    [stageId]
+  );
+}
+
+export function touchProject(db, projectId) {
+  return db.query('UPDATE projects SET updated_at = now() WHERE id = $1', [projectId]);
 }

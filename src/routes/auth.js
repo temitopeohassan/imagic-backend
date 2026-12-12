@@ -1,15 +1,15 @@
 // /api/auth — sign in, invites, password resets.
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { query, transaction } from '../db.js';
 import {
   MIN_PASSWORD_LENGTH, hashPassword, verifyPassword, setSessionCookie,
-  clearSessionCookie, issueToken, consumeToken, resetLink,
+  clearSessionCookie, issueToken, consumeToken, resetLink, appOf,
 } from '../lib/auth.js';
 import { HttpError } from '../lib/http.js';
 import { trySendMail } from '../lib/mailer.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireSession } from '../middleware/auth.js';
 import { getAccount } from '../services/account.js';
 import * as emails from '../emails/templates.js';
 
@@ -43,6 +43,12 @@ router.post('/login', limiter, async (req, res) => {
   if (!user || !user.password_hash || !ok) {
     throw new HttpError(401, 'Email or password is incorrect');
   }
+  // The admin app only accepts admins; the client dashboard only clients.
+  if (user.role !== appOf(req)) {
+    throw new HttpError(403, user.role === 'admin'
+      ? 'This is an admin account. Sign in through the admin app.'
+      : 'This account is for the client dashboard.');
+  }
 
   await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
   setSessionCookie(res, user);
@@ -50,11 +56,11 @@ router.post('/login', limiter, async (req, res) => {
 });
 
 router.post('/logout', (req, res) => {
-  clearSessionCookie(res);
+  clearSessionCookie(res, appOf(req));
   res.json({ ok: true });
 });
 
-router.get('/me', requireAuth, async (req, res) => {
+router.get('/me', (req, res, next) => requireSession(appOf(req))(req, res, next), async (req, res) => {
   res.json(await getAccount(req.user.id));
 });
 
@@ -89,7 +95,7 @@ router.post('/reset-password', limiter, (req, res) => setPasswordFromToken(req, 
 router.post('/forgot-password', limiter, async (req, res) => {
   const { email } = z.object({ email: Email }).parse(req.body ?? {});
   const { rows } = await query(
-    'SELECT id, name, email FROM users WHERE lower(email) = lower($1)',
+    'SELECT id, name, email, role FROM users WHERE lower(email) = lower($1)',
     [email]
   );
   const user = rows[0];
@@ -97,7 +103,7 @@ router.post('/forgot-password', limiter, async (req, res) => {
     const raw = await issueToken(user.id, 'reset');
     await trySendMail({
       to: user.email,
-      ...emails.passwordReset({ name: user.name, link: resetLink(raw) }),
+      ...emails.passwordReset({ name: user.name, link: resetLink(raw, user.role) }),
     });
   }
   res.json({ message: 'If that email has an account, a reset link is on its way.' });

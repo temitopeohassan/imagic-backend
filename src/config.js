@@ -12,7 +12,8 @@ function list(value) {
 
 const config = {
   isProduction,
-  port: Number(env.PORT) || 5000,
+  // Openship expects 3000. Locally, .env sets 5000 because the website dev server uses 3000.
+  port: Number(env.PORT) || 3000,
   // Number of proxies in front of the app (Openship's router counts as one),
   // so rate limiting sees the visitor's real IP.
   trustProxy: env.TRUST_PROXY === undefined ? 1 : Number(env.TRUST_PROXY),
@@ -20,14 +21,17 @@ const config = {
   databaseSsl: env.DATABASE_SSL === 'true',
 
   // Browser origins allowed to call the API: the website and the client dashboard.
-  corsOrigins: list(env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173'),
+  corsOrigins: list(env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173,http://localhost:5174'),
   // Public URL of the client dashboard, used in emailed links and Paystack redirects.
   clientAppUrl: (env.CLIENT_APP_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  // Public URL of the admin app, used in the admin's own invite and reset links.
+  adminAppUrl: (env.ADMIN_APP_URL || 'http://localhost:5174').replace(/\/+$/, ''),
 
   jwtSecret: env.JWT_SECRET,
   sessionDays: Number(env.SESSION_DAYS) || 7,
   cookie: {
-    name: 'imagic_session',
+    // Separate cookies so an admin and a client session can coexist in one browser.
+    names: { client: 'imagic_session', admin: 'imagic_admin_session' },
     domain: env.COOKIE_DOMAIN || undefined,
     // 'lax' works when the API and dashboard share a site (e.g. api. and clients.
     // imagicstudio.co). Use 'none' only if they live on unrelated domains.

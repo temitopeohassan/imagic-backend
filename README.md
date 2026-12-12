@@ -1,8 +1,9 @@
 # imagic-backend
 
-API for iMagic Studio: the website's quote form, and the client dashboard
-([imagic-clients](https://github.com/temitopeohassan/imagic-clients)): sign-in,
-projects and invoices paid through Paystack. Node + Express + PostgreSQL. Email goes
+API for iMagic Studio: the website's quote form, the client dashboard
+([imagic-clients](https://github.com/temitopeohassan/imagic-clients)) and the admin app
+([imagic-admin](https://github.com/temitopeohassan/imagic-admin)): sign-in,
+projects, and invoices paid through Paystack. Node + Express + PostgreSQL. Email goes
 through Gmail SMTP.
 
 ## Setup
@@ -14,7 +15,8 @@ npm install
 cp .env.example .env      # then fill in DATABASE_URL and JWT_SECRET at least
 npm run migrate           # create / update tables
 npm run seed              # default services, project templates and client types
-npm run dev               # http://localhost:5000, restarts on changes
+npm run create-admin -- --email you@imagicstudio.co --name "Your Name"
+npm run dev               # http://localhost:5000 (PORT from .env; defaults to 3000)
 ```
 
 Without Gmail credentials, emails are printed to the console instead of sent.
@@ -27,7 +29,8 @@ Without Gmail credentials, emails are printed to the console instead of sent.
 | `npm run dev` | Run with auto-restart. |
 | `npm run migrate` | Apply new files in `migrations/`, in order. Run on every deploy. |
 | `npm run seed` | Add default services, stage/task templates and client types. Only adds what's missing. |
-| `npm run invite-client -- --email ... --name ... --company ... --type ...` | Create a client and email them an invite. Stand-in until the admin app exists. |
+| `npm run create-admin -- --email ... --name ...` | Create the admin login and email a set-password link. |
+| `npm run invite-client -- --email ... --name ... --company ... --type ...` | Create a client and email them an invite (the admin app does this too). |
 | `npm run demo-data -- --email ...` | Give a client a sample project and invoices, for testing the dashboard. |
 
 ## API
@@ -51,6 +54,11 @@ Without Gmail credentials, emails are printed to the console instead of sent.
 | POST | `/api/client/invoices/:id/pay` | Starts a Paystack payment; returns `authorizationUrl`. |
 | POST | `/api/client/invoices/:id/verify` | `{ reference }` after Paystack redirects back. |
 | POST | `/api/webhooks/paystack` | Paystack webhook (signature checked). |
+| * | `/api/admin/...` | Admin app only (admin session). Overview, lookups, quotes, clients and logins, projects/stages/tasks/messages, invoices (draft, send, mark paid, void), services and templates, client types. See `src/routes/admin/`. |
+
+The `/api/auth` routes serve both apps: the admin app adds `?app=admin`, which uses a
+separate session cookie and only accepts admin accounts. The client dashboard only
+accepts client accounts.
 
 ## How it fits together
 
@@ -65,8 +73,9 @@ Without Gmail credentials, emails are printed to the console instead of sent.
   and currency must match exactly. USD needs a Paystack account approved for USD.
 - **Sessions** are a signed, httpOnly cookie. The dashboard must call the API with
   `credentials: 'include'`, and its origin must be in `CORS_ORIGINS`.
-- **Admin** routes (creating clients, projects, invoices, editing templates and
-  client types) come with the admin app. Until then, use the scripts above.
+- **Admin**: one admin account, created with `npm run create-admin`. Template and
+  client type changes only affect new projects; existing projects keep their stages.
+  A stage's status follows its tasks when tasks change.
 
 ## Deploying on Openship
 
@@ -74,6 +83,7 @@ Without Gmail credentials, emails are printed to the console instead of sent.
 2. Build/start command: `npm ci && npm run migrate && npm start`.
 3. In Paystack (Settings > API Keys & Webhooks), set the webhook URL to
    `https://<api-domain>/api/webhooks/paystack`.
-4. Put the API and dashboard on subdomains of the same site (for example
-   `api.imagicstudio.co` and `clients.imagicstudio.co`) so the session cookie works
-   with `COOKIE_SAMESITE=lax`.
+4. Put the API, dashboard and admin on subdomains of the same site (for example
+   `api.`, `clients.` and `admin.imagicstudio.co`) so the session cookies work
+   with `COOKIE_SAMESITE=lax`. Add both apps to `CORS_ORIGINS`.
+5. Run `npm run create-admin` once (Openship console) to make your admin login.
