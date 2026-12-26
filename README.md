@@ -28,7 +28,7 @@ Without Gmail credentials, emails are printed to the console instead of sent.
 | `npm start` | Run the server (production). |
 | `npm run dev` | Run with auto-restart. |
 | `npm run migrate` | Apply new files in `migrations/`, in order. Run on every deploy. |
-| `npm run seed` | Add default services, stage/task templates and client types. Only adds what's missing. |
+| `npm run seed` | Add default services, stage/task templates and client types. Only adds what's missing, and links new services to the matching default client types. Re-run after adding services to `src/data/defaults.js`. |
 | `npm run create-admin -- --email ... --name ...` | Create the admin login and email a set-password link. |
 | `npm run invite-client -- --email ... --name ... --company ... --type ...` | Create a client and email them an invite (the admin app does this too). |
 | `npm run demo-data -- --email ...` | Give a client a sample project and invoices, for testing the dashboard. |

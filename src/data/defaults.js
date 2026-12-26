@@ -62,6 +62,17 @@ export const services = [
     },
   },
   {
+    slug: 'ai',
+    name: 'AI Solutions',
+    description: 'Custom AI applications built around your data and workflows.',
+    stages: {
+      Discovery: ['Kick-off call', 'Use case and success measures agreed', 'Data and systems review'],
+      Design: ['Solution architecture and model choice', 'Prototype on sample data', 'Design sign-off'],
+      Develop: ['Build application', 'Data and tool integrations', 'Quality and safety testing', 'User acceptance testing'],
+      Deploy: ['Production release', 'Team training', 'Monitoring and improvements'],
+    },
+  },
+  {
     slug: 'blockchain',
     name: 'Blockchain',
     description: 'Smart contracts and web3 products.',
@@ -105,6 +116,17 @@ export const services = [
       Deploy: ['Handover', 'Follow-up check-in'],
     },
   },
+  {
+    slug: 'fde',
+    name: 'Forward Deployed Engineer (FDE)',
+    description: 'Engineers embedded with your team to build and ship solutions.',
+    stages: {
+      Discovery: ['Kick-off call', 'Access and onboarding with client team', 'Problems and priorities mapped'],
+      Design: ['Solution plan', 'Milestones and ways of working agreed'],
+      Develop: ['Build with client team', 'Integrate with existing systems', 'Regular progress demos'],
+      Deploy: ['Production rollout', 'Documentation and team training', 'Handover or extension review'],
+    },
+  },
 ];
 
 // Placeholder client types; rename or replace them in the admin.
@@ -124,8 +146,8 @@ export const clientTypes = [
   {
     slug: 'product-build',
     name: 'Product Build',
-    description: 'Custom software, mobile apps and blockchain products.',
-    services: ['software', 'mobile-apps', 'blockchain', 'consultancy-design'],
+    description: 'Custom software, mobile apps, AI and blockchain products.',
+    services: ['software', 'mobile-apps', 'ai', 'blockchain', 'consultancy-design', 'fde'],
   },
   {
     slug: 'full-service',

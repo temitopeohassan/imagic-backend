@@ -5,14 +5,22 @@ import { services, clientTypes } from '../src/data/defaults.js';
 
 async function main() {
   await transaction(async (db) => {
-    for (const [i, s] of services.entries()) {
-      const { rows } = await db.query(
-        `INSERT INTO services (slug, name, description, position) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug -- no-op, so RETURNING gives the id
-         RETURNING id`,
-        [s.slug, s.name, s.description, i]
-      );
+    const added = []; // slugs of services this run created
+    let position = -1; // of the previous default service, wherever the admin has moved it
+    for (const s of services) {
+      let { rows } = await db.query('SELECT id, position FROM services WHERE slug = $1', [s.slug]);
+      if (!rows[0]) {
+        // Slot it in after the previous default service, keeping the existing order.
+        await db.query('UPDATE services SET position = position + 1 WHERE position > $1', [position]);
+        ({ rows } = await db.query(
+          `INSERT INTO services (slug, name, description, position) VALUES ($1, $2, $3, $4)
+           RETURNING id, position`,
+          [s.slug, s.name, s.description, position + 1]
+        ));
+        added.push(s.slug);
+      }
       const serviceId = rows[0].id;
+      position = rows[0].position;
       const existing = await db.query(
         'SELECT 1 FROM service_stage_templates WHERE service_id = $1 LIMIT 1',
         [serviceId]
@@ -40,7 +48,18 @@ async function main() {
          ON CONFLICT (slug) DO NOTHING RETURNING id`,
         [t.slug, t.name, t.description]
       );
-      if (!rows[0]) continue; // already exists; leave its services alone
+      if (!rows[0]) {
+        // Already exists: only link services that are new in this run, so
+        // services the admin has unticked stay that way.
+        await db.query(
+          `INSERT INTO client_type_services (client_type_id, service_id)
+           SELECT t.id, s.id FROM client_types t, services s
+           WHERE t.slug = $1 AND s.slug = ANY($2)
+           ON CONFLICT DO NOTHING`,
+          [t.slug, t.services.filter((slug) => added.includes(slug))]
+        );
+        continue;
+      }
       await db.query(
         `INSERT INTO client_type_services (client_type_id, service_id)
          SELECT $1, id FROM services WHERE slug = ANY($2)`,
